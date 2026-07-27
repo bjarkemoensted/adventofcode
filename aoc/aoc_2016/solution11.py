@@ -3,269 +3,304 @@
 # `·  .  ·  ` ·.·    ` https://adventofcode.com/2016/day/11   ·`    .·• + .`·· ·
 # ·`· ·+. ·`   · · * ·•` · . `*·  . `  ·  `   •·.`·   ·`+ .  ·*  +·   · `.·* `·`
 
-
-import heapq
 import re
-from functools import cache
+from copy import deepcopy
+from dataclasses import dataclass
+from heapq import heappop, heappush
 from itertools import combinations
-from typing import TypeAlias
+from typing import Iterator, Literal
 
-floordata: TypeAlias = dict[str, list[str]]
-statetype: TypeAlias = tuple[int, tuple[tuple[int, ...], ...]]
+import numpy as np
+from numpy.typing import NDArray
+
+type dicttype = dict[int, dict[str, tuple[str, ...]]]
+type category = Literal["generators", "microchips"]
+FIRST_FLOOR = 1
+N_MOVE_MAX = 2
+
+raw = """The first floor contains a hydrogen-compatible microchip and a lithium-compatible microchip.
+The second floor contains a hydrogen generator.
+The third floor contains a lithium generator.
+The fourth floor contains nothing relevant."""
 
 
-def parse(s: str) -> dict[int, floordata]:
-    res = dict()
-    floor = 1
+
+class PriorityQueue[T]:
+    """Priority queue, with internal tie-breaker to avoid comparison
+    between queued objects on tied priorities"""
+
+    def __init__(self, *args: T, initial_priority=0) -> None:
+        self._counter = 0
+        self._a: list[tuple[int, int, T]] = []
+        for val in args:
+            self.push(val=val, priority=initial_priority)
+        #
+
+    def pop(self) -> tuple[int, T]:
+        priority, _, val = heappop(self._a)
+        return priority, val
+
+    def push(self, val: T, priority: int) -> None:
+        elem = (priority, self._counter, val)
+        self._counter += 1
+        heappush(self._a, elem)
+    
+    def __len__(self) -> int:
+        return len(self._a)
+    
+    def __bool__(self) -> bool:
+        return bool(self._a)
+    #
+
+
+@dataclass(frozen=True)
+class State:
+    locations: NDArray[np.int_]
+    elevator: int=FIRST_FLOOR
+
+    def __post_init__(self) -> None:
+        if self.elevator < FIRST_FLOOR:
+            raise ValueError
+        #
+    
+    def __hash__(self) -> int:
+        arr = self.locations
+        arr_hash = (arr.shape, arr.dtype, arr.tobytes())
+        tup = (self.elevator, arr_hash)
+        return hash(tup)
+
+    def __eq__(self, value: object) -> bool:
+        if not isinstance(value, self.__class__):
+            return NotImplemented
+        
+        return self.elevator == value.elevator and np.all(self.locations == value.locations).item()
+
+
+def parse(s: str) -> dicttype:
+    d: dicttype = dict()
+    floor = FIRST_FLOOR
     for line in s.split("\n"):
-        generators = re.findall(r"\ba (\S*) generator", line)
-        microchips = re.findall(r"\ba (\S*)-compatible microchip", line)
+        generators = tuple(re.findall(r"\ba (\S*) generator", line))
+        microchips = tuple(re.findall(r"\ba (\S*)-compatible microchip", line))
         floor_data = dict(generators=generators, microchips=microchips)
-        res[floor] = floor_data
+        d[floor] = floor_data
 
         floor += 1
     
-    return res
-
-
-def tuple_from_list(arr) -> statetype:
-    """Turns a list of lists into a tuple of tuples"""
-    el, stuff = arr
-    res = (el, tuple(tuple(floor) for floor in stuff))
-
-    return res
-
-
-@cache
-def _floor_fries(floor_contents: tuple):
-    """Returns a boolean indicating whether any microchips on the given floor fries. Floor contents has format:
-    (generator_a, chip_a, generator_b, chip_b, ...)"""
-
-    radiation = 0
-    unshielded_chips = 0
-    for i in range(0, len(floor_contents), 2):
-        generator, microchip = floor_contents[i:i+2]
-        radiation += generator
-        unshielded_chips += microchip and not generator
-
-    return radiation and unshielded_chips
-
-
-@cache
-def _take_allowed_cargo(floor_contents: tuple, n_min: int = 1, n_max: int = 2) -> list:
-    """Returns list of tuples like (elevator contents, remaining floor contents)"""
-    nonzero_inds = [i for i, val in enumerate(floor_contents) if val == 1]
-    res = []
-    n_items = len(floor_contents)
-    for n in range(n_min, n_max+1):
-        for comb in combinations(nonzero_inds, n):
-            cargo = tuple(int(i in comb) for i in range(n_items))
-            remaining = tuple(val - moved for val, moved in zip(floor_contents, cargo))
-            if not _floor_fries(remaining):
-                res.append((cargo, remaining))
-            #
-        #
-
-    return res
-
-
-def heuristic(state: tuple) -> int:
-    """Lower bound on the number of steps required to move everything to the top floor."""
-
-    # Get the distances for all items to the top floor
-    elevator, stuff = state
-    top = len(stuff) - 1
-    dists = [top - n for n, floor in enumerate(stuff) for item in floor if item]
-
-    a = dists[0]  # Assume we can move both the furthest items all the way to the top
-    b = 2*sum(dists[2:])  # After that, only 1 item at a time can effectively be moved (elevator can't travel empty)
-    res = a + b
-
-    return res
+    return d
 
 
 class Graph:
-    def __init__(self, data: dict[int, floordata]) -> None:
-        self.floors = sorted(data.keys())
-        self.n_floors = len(self.floors)
+    def __init__(self, data: dicttype, canonical_form: bool=True) -> None:
+        """data: Data for the initial state.
+        canonical_form: whether to exploit the fact that states are equivalent when permuting the
+        material types. If True, will reorder materials based on the location of generator + microchip."""
 
-        self.materials_set = set(sum((sum(v.values(), []) for v in data.values()), []))
-        self.materials = tuple(sorted(self.materials_set))
-        self.types = ("generators", "microchips")
+        self.canonical_form = canonical_form
+        # Determine floors and materials in the data
+        self.max_floor = max(data.keys())
+        self.floors = tuple(range(FIRST_FLOOR, self.max_floor+1))
+        self.item_types: tuple[category, ...] = ("generators", "microchips")
+        self.gind, self.mind = range(len(self.item_types))
 
-        # Max number of initial letters such that the first n letters are distinct
-        n_chars = min(i for i in range(max(map(len, self.materials)))
-                      if len({m[:i] for m in self.materials}) == len(self.materials))
+        a, b = (sorted(sum([list(v[m]) for v in data.values()], [])) for m in self.item_types)
+        assert a == b
+        self.materials = tuple(a)
+        self.mat2ind = {m: i for i, m in enumerate(self.materials)}
+        self.data_shape = (len(self.item_types), len(self.materials))
+        
+        self.initial_state = self._state_from_data(data)  # !!!
 
-        order = [(m, t) for m in self.materials for t in self.types]
-
-        self.basis = [f"{m[:n_chars]}{t[0]}".upper() for m, t in order]
-
-        stuff = [[int(mat in data[floor][type_]) for mat, type_ in order] for floor in self.floors]
-        elevator_start = 0
-        state_list = [elevator_start, stuff]
-
-        self.initial_state = tuple_from_list(state_list)
-
-    def state_repr(self, state: tuple):
-        """Represents a state as a string"""
-        pad = 3*" "
-        longest = max(len(b) for b in self.basis)
-        el_rep = "E"
-        nah = "."
-        lines = []
-        el, stuff = state
-        for i, stuff in enumerate(stuff):
-            elems = [f"F{self.floors[i]}", el_rep if el == i else nah]
-            elems += [self.basis[j] if val else nah for j, val in enumerate(stuff)]
-            line = pad.join([s + (longest - len(s))*" " for s in elems])
-            lines.append(line)
-
-        res = "\n".join(lines[::-1])
-        return res
-
-    def display_state(self, state: tuple):
-        """Displays a state as a string, similar to in the problem description. For debugging and stuff"""
-        s = self.state_repr(state=state)
-        print(s)
-
-    def get_neighbors(self, state: tuple):
-        elevator, stuff = state
-        floor_contents = stuff[elevator]
-        res = []
-        for new_floor in (elevator + 1, elevator - 1):
-            if not (0 <= new_floor < self.n_floors):
-                continue
-
-            dest_content = stuff[new_floor]
-
-            for cargo, remaining in _take_allowed_cargo(floor_contents):
-                new_dest_content = tuple(a + b for a, b in zip(dest_content, cargo))
-                if _floor_fries(new_dest_content):
-                    continue
-                new_stuff = tuple(
-                    remaining if i == elevator else
-                    new_dest_content if i == new_floor else
-                    contents
-                    for i, contents in enumerate(stuff)
-                )
-
-                res.append((new_floor, new_stuff))
+    def _state_from_data(self, data: dicttype) -> State:
+        """Initialize a state from dictionary data"""
+        m = np.full(shape=self.data_shape, fill_value=-1, dtype=int)
+        for floor, contents in data.items():
+            for i, type_ in enumerate(self.item_types):
+                for material in contents[type_]:
+                    j = self.mat2ind[material]
+                    m[i, j] = floor
+                #
             #
+        
+        res = State(elevator=FIRST_FLOOR, locations=m)
         return res
 
+    def _display_single(self, state: State) -> None:
+        """Renders as state as ascii, similar to the online example"""
 
-def _get_final_state(state: tuple) -> tuple:
-    elevator, stuff = state
-    n = len(stuff)
-    res = (n-1, tuple(tuple(int(i == n - 1) for _ in floor) for i, floor in enumerate(stuff)))
+        lines = [["." for _ in range(2*len(self.materials) + 2)] for _ in self.floors]
+        for i, floor in enumerate(self.floors):
+            lines[i][0] = f"F{floor}"
+        
+        labels = (s[0].upper() for s in self.item_types)
+        mappings = tuple(zip(labels, state.locations))
 
+        floormap = {floor: i for i, floor in enumerate(self.floors)}
+        lines[floormap[state.elevator]][1] = "E"
+        offset = 2
+        for i, m in enumerate(self.materials):
+            for shift, (type_, floors) in enumerate(mappings):
+                ind = offset + i*len(mappings) + shift
+                floor = floors[self.mat2ind[m]]
+                lines[floormap[floor]][ind] = f"{self.materials[i][0].upper()}{type_}"
+            #
+
+        len_ = max(len(str_) for line in lines for str_ in line)
+        lines = [[str_+(len_ - len(str_))*" " for str_ in line] for line in lines]
+        s = "\n".join(["  ".join(line) for line in reversed(lines)])
+        print(s, end="\n\n")
+
+    def display(self, *states: State) -> None:
+        for i, state in enumerate(states):
+            self._display_single(state)
+            if i != len(states) - 1:
+                print()
+            #
+        #
+
+    def state_is_fried(self, state: State) -> bool:
+        """Checks whether any microchips get fried in the input state"""
+
+        irradiated_floors = set(state.locations[self.gind])
+
+        for gfloor, mfloor in state.locations.T:
+            shielded = gfloor == mfloor
+            if mfloor in irradiated_floors and not shielded:
+                return True
+            #
+
+        return False
+
+    def state_is_target(self, state: State) -> bool:
+        """Checks whether we've moved everything to the top floor"""
+        res = np.all(state.locations == self.max_floor).item()
+        return res
+
+    def heuristic(self, state: State) -> int:
+        return 0
+
+    def _make_state_canonical(self, state: State) -> State:
+        """Returns the canonical representation of a state, with materials ordered by
+        the current floors where the items of that material are located."""
+        idx = np.lexsort(state.locations)
+        permuted = state.locations[:, idx].copy()
+        res = State(elevator=state.elevator, locations=permuted)
+        return res
+
+    def get_neighbors(self, state: State) -> Iterator[State]:
+        """Generates all adjacent states reachable by moving the elevator up or down one floor,
+        and transporting any possible combination of cargo with it"""
+        
+        # Try moving the elevator up and down
+        for delta in (+1, -1):
+            target_floor = state.elevator + delta
+            floor_is_valid = FIRST_FLOOR <= target_floor <= self.max_floor
+            if not floor_is_valid:
+                continue
+            
+            # Get the indices of the items on current floor
+            inds = [(i, j) for i, j in np.argwhere(state.locations == state.elevator)]
+            
+            # Generator of all combinations of items on the floor
+            transport_inds = (comb for n in range(1, N_MOVE_MAX + 1) for comb in combinations(inds, n))
+            for comb in transport_inds:
+                m = state.locations.copy()
+                # Create state after moving elevator + cargo
+                for i, j in comb:
+                    m[i, j] = target_floor
+                new_state = State(
+                    elevator=target_floor,
+                    locations=m
+                )
+                if self.canonical_form:
+                    new_state = self._make_state_canonical(new_state)
+
+                yield new_state
+            #
+        #
+    
+    def solve(self, maxiter: int=-1) -> list[State]:
+        d_g: dict[State, int] = {self.initial_state: 0}
+
+        s0 = self.initial_state
+        f0 = self.heuristic(s0)
+
+        camefrom: dict[State, State] = dict()
+        queue = PriorityQueue(s0, initial_priority=f0)
+        record = float("inf")
+        nits = 0
+
+        while queue:
+            nits += 1
+            if nits > maxiter and maxiter != -1:
+                break
+
+            if nits % 1000 == 0:
+                print(f"{nits=}, {record=}, queue length: {len(queue)}")
+            
+            _, u = queue.pop()
+
+            if self.state_is_target(u):
+                print("EYY!!!!", nits)
+                path = [u]
+                while path[-1] in camefrom:
+                    path.append(camefrom[path[-1]])
+                path.reverse()
+                return path
+            
+            for v in self.get_neighbors(u):
+                if self.state_is_fried(v):
+                    continue
+
+                g_tentative = d_g[u] + 1
+
+                record = min(record, g_tentative)
+
+                assert isinstance(v, State)
+                improved = g_tentative < d_g.get(v, float("inf"))
+                if improved:
+                    d_g[v] = g_tentative
+                    camefrom[v] = u
+                    f_score = g_tentative + self.heuristic(v)
+                    queue.push(v, priority=f_score)
+                #
+            #
+
+        raise RuntimeError("No solution found")
+
+
+def add_extra_items(data: dicttype) -> dicttype:
+    res = deepcopy(data)
+    more_stuff = ("elerium", "dilithium")
+    for k in ("generators", "microchips"):
+        res[1][k] += more_stuff
+    
     return res
 
 
-class Queue:
-    def __init__(self):
-        self._items = []
-        self._items_set = set([])
-
-    def push(self, item, priority: int):
-        if item in self:
-            raise ValueError
-        heapq.heappush(self._items, (priority, item))
-        self._items_set.add(item)
-
-    def pop(self):
-        _, item = heapq.heappop(self._items)
-        self._items_set.remove(item)
-        return item
-
-    def __contains__(self, item):
-        return item in self._items_set
-
-    def __len__(self):
-        return len(self._items)
-
-
-def a_star(data: dict[int, floordata], maxiter: float|None=None) -> list[statetype]:
-    if maxiter is None:
-        maxiter = float("inf")
-        
-    n_its = 0
-    G = Graph(data)
-    initial = G.initial_state
-    final = _get_final_state(initial)
-
-    open_ = Queue()
-    best = None
-    closest = float("inf")
-    maxlen = 0
-
-    d_g = {initial: 0}  # maps states to shortest known path to it
-    f_initial = 0 + heuristic(initial)
-    d_f = {initial: f_initial}  # Maps states to lower bound on path through the state
-
-    open_.push(initial, priority=f_initial)
-    camefrom: dict[statetype, statetype] = dict()
-
-    while open_:
-        n_its += 1
-
-        current = open_.pop()
-
-        if current == final:
-            path_rev = [current]
-            while path_rev[-1] != initial:
-                path_rev.append(camefrom[path_rev[-1]])
-            res = path_rev[::-1]
-            print()
-            return res
-
-        for neighbor in G.get_neighbors(current):
-            d_uv = 1
-            g_tentative = d_g[current] + d_uv
-            improvement = g_tentative < d_g.get(neighbor, float("inf"))
-            if improvement:
-                camefrom[neighbor] = current
-                d_g[neighbor] = g_tentative
-                h = heuristic(neighbor)
-                closest = min(closest, h)
-                f_new = g_tentative + h
-                if neighbor == final:
-                    best = g_tentative if best is None else min(best, g_tentative)
-
-                d_f[neighbor] = f_new
-                if neighbor not in open_:
-                    open_.push(neighbor, priority=f_new)
-                #
-            #
-        if n_its % 10000 == 0:
-            msg = f"{n_its} iterations, lowest h score: {closest}. Frontier size: {len(open_)}."
-            if best is not None:
-                msg += f" Best found: {best}."
-            maxlen = max(maxlen, len(msg))
-            msg = msg + (maxlen - len(msg))*" "
-            print(msg, end="\r")
-        if n_its >= maxiter:
-            break
-        #
-    
-    raise RuntimeError("No path found!")
-
-
 def solve(data: str) -> tuple[int|str, int|str]:
-    floor_contents = parse(data)
+    d = parse(data)
+    G = Graph(d)
 
-    path = a_star(data=floor_contents, maxiter=100000)
+    path = G.solve()
     star1 = len(path) - 1
-    print(f"It takes a minimum of {star1} steps to bring everything to the top floor")
 
-    more_stuff = ["elerium", "dilithium"]
-    for k in ("generators", "microchips"):
-        floor_contents[1][k] += more_stuff
+    # print(3*"\n**************")
+    
+    # G.display(*path)
 
-    path2 = a_star(data=floor_contents)
+    print(f"Solution to part 1: {star1}")
+
+    d = add_extra_items(d)
+    G2 = Graph(d)
+
+    G2.display(G2.initial_state)
+
+
+    path2 = G2.solve()
+
     star2 = len(path2) - 1
-    print(f"With the extra stuff, it takes a minimum of {star2} steps to bring everything to the top floor")
+    print(f"Solution to part 2: {star2}")
 
     return star1, star2
 
