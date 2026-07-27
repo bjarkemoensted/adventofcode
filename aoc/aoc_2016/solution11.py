@@ -18,12 +18,6 @@ type category = Literal["generators", "microchips"]
 FIRST_FLOOR = 1
 N_MOVE_MAX = 2
 
-raw = """The first floor contains a hydrogen-compatible microchip and a lithium-compatible microchip.
-The second floor contains a hydrogen generator.
-The third floor contains a lithium generator.
-The fourth floor contains nothing relevant."""
-
-
 
 class PriorityQueue[T]:
     """Priority queue, with internal tie-breaker to avoid comparison
@@ -53,7 +47,7 @@ class PriorityQueue[T]:
     #
 
 
-@dataclass(frozen=True)
+@dataclass
 class State:
     locations: NDArray[np.int_]
     elevator: int=FIRST_FLOOR
@@ -171,14 +165,6 @@ class Graph:
 
         return False
 
-    def state_is_target(self, state: State) -> bool:
-        """Checks whether we've moved everything to the top floor"""
-        res = np.all(state.locations == self.max_floor).item()
-        return res
-
-    def heuristic(self, state: State) -> int:
-        return 0
-
     def _make_state_canonical(self, state: State) -> State:
         """Returns the canonical representation of a state, with materials ordered by
         the current floors where the items of that material are located."""
@@ -208,26 +194,29 @@ class Graph:
                 # Create state after moving elevator + cargo
                 for i, j in comb:
                     m[i, j] = target_floor
+                
+                if self.canonical_form:
+                    idx = np.lexsort(m)
+                    m[:] = m[:, idx]
+                
                 new_state = State(
                     elevator=target_floor,
                     locations=m
                 )
-                if self.canonical_form:
-                    new_state = self._make_state_canonical(new_state)
 
                 yield new_state
             #
         #
     
-    def solve(self, maxiter: int=-1) -> list[State]:
-        d_g: dict[State, int] = {self.initial_state: 0}
+    def bfs(self, maxiter: int=-1) -> int:
+        """Determines an optimal solution to the elevator problem using breadth-first search.
+        maxiter: optional limit to the number of algorithm iterations."""
 
         s0 = self.initial_state
-        f0 = self.heuristic(s0)
+        d_g: dict[State, int] = {s0: 0}
 
         camefrom: dict[State, State] = dict()
-        queue = PriorityQueue(s0, initial_priority=f0)
-        record = float("inf")
+        queue = PriorityQueue(s0, initial_priority=0)
         nits = 0
 
         while queue:
@@ -235,41 +224,33 @@ class Graph:
             if nits > maxiter and maxiter != -1:
                 break
 
-            if nits % 1000 == 0:
-                print(f"{nits=}, {record=}, queue length: {len(queue)}")
-            
-            _, u = queue.pop()
+            dist, u = queue.pop()
+            if u in d_g and d_g[u] != dist:
+                continue
 
-            if self.state_is_target(u):
-                print("EYY!!!!", nits)
-                path = [u]
-                while path[-1] in camefrom:
-                    path.append(camefrom[path[-1]])
-                path.reverse()
-                return path
-            
             for v in self.get_neighbors(u):
                 if self.state_is_fried(v):
                     continue
 
                 g_tentative = d_g[u] + 1
+                # Since we're only incrementing one time step at a time, it's safe to return immediately
+                if np.all(v.locations == self.max_floor):
+                    return g_tentative
 
-                record = min(record, g_tentative)
-
-                assert isinstance(v, State)
                 improved = g_tentative < d_g.get(v, float("inf"))
                 if improved:
                     d_g[v] = g_tentative
                     camefrom[v] = u
-                    f_score = g_tentative + self.heuristic(v)
-                    queue.push(v, priority=f_score)
+                    queue.push(v, priority=g_tentative)
                 #
             #
 
         raise RuntimeError("No solution found")
+    #
 
 
 def add_extra_items(data: dicttype) -> dicttype:
+    """Adds the additional material of chips and generators for part 2"""
     res = deepcopy(data)
     more_stuff = ("elerium", "dilithium")
     for k in ("generators", "microchips"):
@@ -282,24 +263,12 @@ def solve(data: str) -> tuple[int|str, int|str]:
     d = parse(data)
     G = Graph(d)
 
-    path = G.solve()
-    star1 = len(path) - 1
-
-    # print(3*"\n**************")
-    
-    # G.display(*path)
-
+    star1 = G.bfs()
     print(f"Solution to part 1: {star1}")
 
     d = add_extra_items(d)
     G2 = Graph(d)
-
-    G2.display(G2.initial_state)
-
-
-    path2 = G2.solve()
-
-    star2 = len(path2) - 1
+    star2 = G2.bfs()
     print(f"Solution to part 2: {star2}")
 
     return star1, star2
