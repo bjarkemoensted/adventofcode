@@ -65,7 +65,7 @@ def solve(data: str) -> tuple[int|str, int|str]:
 
     final_display = run_instructions(instructions)
 
-    star1 = sum(val > 0 for val in final_display.flat)
+    star1 = sum(int(val > 0) for val in final_display.flat)
     print(f"Solution to part 1: {star1}")
 
     star2 = aococr(final_display)

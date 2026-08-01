@@ -3,8 +3,8 @@
 # ··•`*  ·    ·.    ·· https://adventofcode.com/2015/day/22 ·*`. ·`.  ·  · · `.·
 # .·· `. •*·.`   · ·` ·* .·  `· •.· · `+. · ·  .·•`· `.  ··.*·   `  ··.*     ·`·
 
-
 import heapq
+from typing import Iterator
 
 
 def parse(s: str):
@@ -19,17 +19,17 @@ def parse(s: str):
     return res
 
 
-class Queue:
+class Queue[T]:
     """Queue thingy for the A* algorithm"""
-    def __init__(self):
-        self._items = []
-        self._set = set([])
+    def __init__(self) -> None:
+        self._items: list[tuple[float, T]] = []
+        self._set: set[T] = set([])
 
-    def push(self, item, priority):
+    def push(self, item: T, priority: float) -> None:
         heapq.heappush(self._items, (priority, item))
         self._set.add(item)
 
-    def pop(self):
+    def pop(self) -> T:
         _, item = heapq.heappop(self._items)
         self._set.remove(item)
         return item
@@ -227,10 +227,9 @@ class Game:
         res = tuple(new_state)
         return res
 
-    def neighbors(self, state: tuple):
+    def neighbors(self, state: tuple[int, ...]) -> Iterator[tuple[str, int, tuple[int, ...]]]:
         """Get all states it's possible to get to from the input state"""
 
-        res = []
         for spell in self.spells:
             cost = self.spell_costs[spell]
             # Don't even try the ones we can't afford anyway
@@ -242,8 +241,8 @@ class Game:
             except InvalidMoveError:
                 continue
 
-            res.append((spell, cost, neighbor))
-        return res
+            yield spell, cost, neighbor
+        #
 
     def heuristic(self, state: tuple):
         """Could do somehthing smart here, but this runs plenty fast without an informative heuristic"""
@@ -260,10 +259,10 @@ def play(game: Game):
 
     f_initial = game.heuristic(state=initial_state)
 
-    open_ = Queue()
+    open_: Queue = Queue()
     open_.push(initial_state, priority=f_initial)
 
-    last_spell: dict[str, tuple[int, ...]] = dict()  # Keep track of the spells cast
+    last_spell: dict[tuple[int, ...], str] = dict()  # Keep track of the spells cast
     camefrom: dict[tuple[int, ...], tuple[int, ...]] = dict()
 
     while open_:
@@ -273,9 +272,9 @@ def play(game: Game):
             link = current
             rev = []
             while link in camefrom:
-                spell = last_spell[link]
+                spell_ = last_spell[link]
                 link = camefrom[link]
-                rev.append(spell)
+                rev.append(spell_)
             res = rev[::-1]
             return res
         elif game.game_over(current):
@@ -294,7 +293,7 @@ def play(game: Game):
                 #
             #
         #
-    #
+    raise RuntimeError("No solution found")
 
 
 def solve(data: str) -> tuple[int|str, int|str]:

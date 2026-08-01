@@ -38,7 +38,7 @@ def trace(time_start: int, discs: list):
     return n_discs_passed
 
 
-def determine_wait_seconds(discs, maxiter=None):
+def determine_wait_seconds(discs, maxiter=None) -> int:
     """Determines the number of seconds to wait before a dropped capsule will make it through the machines.
     Initially, drops are attempted after 0, 1, 2, ... seconds, and the number of discs succesfully passed is computed.
     The increment is continually updated to the least common multiple of the periods of all discs passed in this manner.
@@ -60,6 +60,7 @@ def determine_wait_seconds(discs, maxiter=None):
             time += inc
         n_its += 1
 
+    raise RuntimeError("No solution found")
 
 def solve(data: str) -> tuple[int|str, int|str]:
     discs = parse(data)

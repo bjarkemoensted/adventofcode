@@ -38,6 +38,7 @@ dev = [
     "advent-of-code-data>=2.0.1,<3",
     "browser-cookie3>=0.19.1,<0.20",
     "mypy>=2,<3",
+    "pyright>=1.1.411",
 ]
 
 [tool.uv]

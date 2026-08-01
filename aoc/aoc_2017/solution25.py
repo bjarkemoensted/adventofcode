@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from typing import Literal, Self, TypeAlias, cast, get_args
 
 import numba
+import numpy as np
+from numpy.typing import NDArray
 
 dirtype: TypeAlias = Literal["right", "left"]
 
@@ -41,8 +43,13 @@ progtype: TypeAlias = dict[str, instype]
 def _parse_init(s):
     """Parses initial state and number of steps to be run"""
     lines = s.splitlines()
-    state = re.match(r"Begin in state (\S+).", lines[0]).group(1)
-    n_steps = int(re.match(r"Perform a diagnostic checksum after (.*) steps.", lines[1]).group(1))
+    m = re.match(r"Begin in state (\S+).", lines[0])
+    assert m is not None
+    state = m.group(1)
+
+    m2 = re.match(r"Perform a diagnostic checksum after (.*) steps.", lines[1])
+    assert m2 is not None
+    n_steps = int(m2.group(1))
 
     return state, n_steps
 
@@ -101,7 +108,7 @@ def parse(s: str) -> tuple[str, int, progtype]:
 
 
 @numba.njit
-def _run_numeric(instructions: list, initial_state: int, n_steps: int) -> int:
+def _run_numeric(instructions: NDArray[np.int_], initial_state: int, n_steps: int) -> int:
     # Note where values are set (i.e. have a value of 1)
 
     set_ = set(
@@ -153,11 +160,10 @@ def checksum(program: progtype, initial_state: str, n_steps: int):
 
     initial_numeric = letter2ind[initial_state]
     
-    # Use typed list so numba doesn't act up
-    typed_ins = numba.typed.List(numba.typed.List(part) for part in numins)
-
+    # Use numpy array so numba doesn't act up
+    arr = np.array(numins)
     # Run the instructions
-    res = _run_numeric(typed_ins, initial_numeric, n_steps)
+    res = _run_numeric(arr, initial_numeric, n_steps)
 
     return res
 

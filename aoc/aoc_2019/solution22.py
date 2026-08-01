@@ -32,11 +32,10 @@ def parse(s: str) -> list[instype]:
             res.append(("deal_with_increment", (int(line.split()[-1]),)))
         #
 
-    print(res)
     return res
 
 
-T = TypeVar('T', int, deque[int], sympy.Basic)
+T = TypeVar('T', int, deque[int], sympy.Expr)
 
 
 class Shuffler:
@@ -120,17 +119,17 @@ class Shuffler:
             #
     
     @apply_operation.register
-    def _(self, obj: sympy.Basic, operation: optype, args: tuple[int, ...]):
+    def _(self, obj: sympy.Expr, operation: optype, args: tuple[int, ...]):
         """Apply shuffling operation on an algebraic symbol for an index"""
-        
+
         match operation:
             case "new_stack":
-                return -1 - obj
+                return -sympy.Integer(1) - obj
             case "cut":
-                n = args[0]
+                n = sympy.Integer(args[0])
                 return (obj - n)
             case "deal_with_increment":
-                n = args[0]
+                n = sympy.Integer(args[0])
                 return (obj*n)
             case _:
                 raise RuntimeError(f"Unrecognized operation: {operation}")

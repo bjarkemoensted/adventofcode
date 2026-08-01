@@ -5,9 +5,7 @@
 
 import numba
 import numpy as np
-
-# Data type for representing scores
-score_dtype = np.int8
+from numpy.typing import NDArray
 
 # Sentinel value to indicate values not set yet
 _sentinel = -1
@@ -20,15 +18,14 @@ MAX_STEP_SIZE = 2
 def brew(
     elf1: int,
     elf2: int,
-    scores:
-    np.typing.NDArray[score_dtype],
+    scores: NDArray[np.int8],
     n_add: int
-    ) -> tuple[int, int, np.typing.NDArray[score_dtype]]:
+    ) -> tuple[int, int, NDArray[np.int8]]:
     """Given the current recipes of the two elves, and the current list of scores, adds another n recipes"""
     
     # Allocate a larger array for results
     res_size = len(scores) + n_add
-    res = np.full(res_size, _sentinel, dtype=score_dtype)
+    res = np.full(res_size, _sentinel, dtype=np.int8)
     res[:len(scores)] = scores
     
     # find effective array length (first sentinel value)
@@ -59,14 +56,14 @@ def brew(
 def brew_until_sequence(
         elf1: int,
         elf2: int,
-        scores: np.typing.NDArray[np.int_],
+        scores: NDArray[np.int8],
         sequence: list[int],
         batch_size: int=5_000_000) -> int:
     """Repeatedly brews 'batches' of new hot chocolate recipes of the specified batch size, until
     the specified sequence of scores appears, at which point the index where the sequence appears is returned"""
     
     left_limit = 0  # keeps track of how far into the list of scores we've checked for the sequence
-    seq = np.array(sequence, dtype=score_dtype)
+    seq = np.array(sequence, dtype=np.int8)
     
     while True:
         # Check if the sequence has appears
@@ -90,7 +87,7 @@ def brew_until_sequence(
 
 def solve(data: str) -> tuple[int|str, int|str]:
     n_recipes = int(data)
-    scores = np.array([3, 7], dtype=score_dtype)
+    scores: NDArray[np.int8] = np.array([3, 7], dtype=np.int8)
     elf1, elf2 = 0, 1
     
     # Brew enough recipes so we can check the 10 scores after the n'th recipe

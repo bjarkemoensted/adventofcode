@@ -124,8 +124,12 @@ def opt(ingredients, total_amount=100, n_calories: int|None = None):
     cals = [ingredients[ing][cal] for ing in ing_ordered]
 
     if isinstance(n_calories, int):
+        cal_constraint_: int = n_calories
         constraints += [
-            {'type': 'ineq', 'fun': lambda x_, fac=sig: fac*(sum(val * c for val, c in zip(x_, cals)) - n_calories)}
+            {
+                'type': 'ineq',
+                'fun': lambda x_, fac=sig: fac*(sum(val * c for val, c in zip(x_, cals)) - cal_constraint_)
+            }
             for sig in (+1, -1)
         ]
 

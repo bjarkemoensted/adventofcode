@@ -4,20 +4,31 @@
 #  .•` ·`·   * ·  .` +  ·  *·.   ·`  ·+·*  .•·` ·  `*·    ·`*.  `• ·*    ·  *·.`
 
 
-def solve(data: str) -> tuple[int|str, int|str]:
-    s = data
+DEPTH_MAP = d = {"(": 1, ")": -1}
 
-    d = {"(": 1, ")": -1}
-    star1 = sum(d[char] for char in s)
-    print(f"Solution to part 1: {star1}")
 
+def sum_depths(s: str) -> int:
+    return sum(DEPTH_MAP[char] for char in s)
+
+
+def get_deindent_location(s: str) -> int:
     running = 0
     for i, char in enumerate(s):
         running += d[char]
         if running < 0:
-            print(i + 1)
-            break
-    star2 = i + 1
+            return i + 1
+        #
+    
+    raise RuntimeError("No deindent found")
+
+
+def solve(data: str) -> tuple[int|str, int|str]:
+    s = data
+
+    star1 = sum_depths(s)
+    print(f"Solution to part 1: {star1}")
+
+    star2 = get_deindent_location(s)
     print(f"Solution to part 2: {star2}")
 
     return star1, star2

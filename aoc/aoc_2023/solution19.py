@@ -29,6 +29,15 @@ def _is_verdict(s: str) -> t.TypeGuard[verdicttype]:
     return s in t.get_args(verdicttype)
 
 
+def _is_interval(obj: dict) -> t.TypeGuard[intervaltype]:
+    parts = (
+        isinstance(obj, dict),
+        all(_is_xmas(k) for k in obj.keys()),
+        all(isinstance(i, int) and isinstance(j, int) for i, j in obj.values())
+    )
+    return all(parts)
+
+
 def _parse_part(s: str) -> parttype:
     """Parses a line into a dictionary representing a part (with the xmas attributes)"""
     d = dict()
@@ -213,6 +222,7 @@ class Evaluator:
                     # If there's a valid region, pass it to the next iteration
                     if len(valid) == 2:
                         continues = {k: valid if k == attr else v for k, v in remains.items()}
+                        assert _is_interval(continues)
                         next_.append((rule.output, continues))
                     else:
                         continue
@@ -222,6 +232,7 @@ class Evaluator:
                     remains = {k: invalid if k == attr else v for k, v in remains.items()}
                 
                 # move remaining space to the 'else' rule
+                assert _is_interval(remains)
                 next_.append((wf.else_, remains))
             
             front = next_

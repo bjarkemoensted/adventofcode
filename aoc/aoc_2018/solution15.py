@@ -15,6 +15,7 @@ from typing import Callable, Iterable, TypeAlias
 
 import networkx as nx
 import numpy as np
+from numpy.typing import NDArray
 
 coord: TypeAlias = tuple[int, int]
 
@@ -170,8 +171,10 @@ class Grid:
         weight = self.make_weighting_func(blocked)
         try:
             res = nx.shortest_path_length(G=self.G, source=u, target=v, weight=weight)
-        except nx.exception.NetworkXNoPath:
+            assert isinstance(res, int)
+        except nx.NetworkXNoPath:
             res = None
+
         return res
 
     @Cache
@@ -186,7 +189,9 @@ class Grid:
         try:
             # Use multisource Dijkstra to get the shortest distance between source and any target
             shortest_dist, _ = nx.multi_source_dijkstra(self.G, sources=targets, target=source, weight=weight)
-        except nx.exception.NetworkXNoPath:
+            if not isinstance(shortest_dist, int):
+                raise TypeError
+        except nx.NetworkXNoPath:
             # If that fails, there's no paths
             return None
         
@@ -194,16 +199,18 @@ class Grid:
         _, dists = nx.dijkstra_predecessor_and_distance(self.G, source=source, weight=weight, cutoff=shortest_dist)
         tied = sorted(set(dists.keys()) & set(targets))
 
+
         return shortest_dist, tied
 
     def get_tied_for_closest(
             self,
             source: coord,
             targets: Iterable[coord],
-            blocked: tuple[coord]
+            blocked: tuple[coord, ...]
         ) -> None|tuple[int, list[coord]]:
         """Returns the shortest distance to any target, and the targets tied at that distance"""
         targets = tuple(sorted(targets))
+
         res = self._get_tied(source, targets, blocked)
         return res
 
@@ -307,7 +314,7 @@ class Battle:
     def __init__(self, map_: np.typing.NDArray[np.str_]):
         self.grid: Grid = Grid.from_ascii(map_)
 
-        self._mapchars = np.full(map_.shape, fill_value=_wall_char, dtype='<U1')
+        self._mapchars: NDArray[np.str_] = np.full(map_.shape, fill_value=_wall_char, dtype='<U1')
         self._mapchars[*zip(*self.grid.G.nodes())] = _open_char
 
         # This holds the units which will make choices, take actions, etc
@@ -386,16 +393,19 @@ class Battle:
         m = self._mapchars.copy()
         for c in self.units:
             m[*c.pos] = c.type_
+
+        subs_: dict[coord, str] = dict()
+        if isinstance(subs, dict):
+            subs_.update(subs)
+        elif subs is not None:
+            subs_ = {pos: 'X' for pos in subs}
         
-        if subs is None:
-            subs = dict()
-        if not isinstance(subs, dict):
-            subs = {pos: 'X' for pos in subs}
         
         lines = []
         unit_lines = []
+        
         for i, row in enumerate(m):
-            lines.append("".join([subs.get((i, j), c) for j, c in enumerate(row)]))
+            lines.append("".join([subs_.get((i, j), str(c)) for j, c in enumerate(row)]))
             chars = sorted([c for c in self.units if c.pos[0] == i], key = lambda c: c.pos)
             
             unit_lines.append(", ".join([repr(c) for c in chars]))
@@ -455,7 +465,6 @@ def determine_attack_power_to_keep_elves_alive(battle: Battle) -> int:
 
 def solve(data: str) -> tuple[int|str, int|str]:
     map_ = parse(data)
-    
     battle = Battle(map_)
     
     star1 = battle.fight(display=False)

@@ -28,11 +28,14 @@ def parse(s: str) -> list[tuple[coordtype, coordtype]]:
 
 
 class Robot:
-    def __init__(self, p: tuple, v: tuple, xy_bounds: tuple):
+    def __init__(self, p: coordtype, v: tuple, xy_bounds: tuple):
         self.p = list(p)
         self.v = v
         self.xy_bounds = xy_bounds
-    
+
+    @property
+    def pos(self) -> coordtype:
+        return tuple(self.p)
     
     def step(self, n_steps: int):
         """Takes n steps forward (with periodic boundary conditions)"""
@@ -55,7 +58,7 @@ class Robot:
 class Swarm:
     def __init__(self, robot_data: list[tuple[coordtype, coordtype]], width: int, height: int) -> None:
         self.xy_bounds = (width, height)
-        self.robots = [Robot(*args, xy_bounds=self.xy_bounds) for args in robot_data]
+        self.robots: list[Robot] = [Robot(*args, xy_bounds=self.xy_bounds) for args in robot_data]
     
     def step(self, n:int=1):
         """Have all robots take one or more steps forward"""
@@ -63,9 +66,9 @@ class Swarm:
             robot.step(n)
         #
     
-    def as_string(self, pad="", empty=".", robot=None):
+    def as_string(self, pad="", empty=".", robot=None) -> str:
         """Helper method for displaying the robots"""
-        counts = Counter(r.p for r in self.robots)
+        counts: Counter[coordtype] = Counter(r.pos for r in self.robots)
         n_digits = len(str(max(counts.values())))
         assert n_digits == 1
         lines = []
@@ -92,8 +95,8 @@ class Swarm:
         """Iterates over lengths of coherent vertical lines"""
         
         # Keep track of running x/y coordinates, and line length
-        xr = None
-        yr = None
+        xr = -1
+        yr = -1
         n = 0
         
         for x, y in sorted(r.p for r in self.robots):

@@ -168,7 +168,7 @@ class Cave:
         initial_state = (target_gear, start)
         
         # Keep running tally of distances and parents
-        d_g = {initial_state: 0}
+        d_g: dict[statetype, int] = {initial_state: 0}
         came_from: dict[statetype, statetype] = dict()
         
         def heuristic(state_: statetype) -> int:
@@ -178,7 +178,7 @@ class Cave:
             min_gear = self._gear_change_time*(gear_ != target_gear)
             return min_travel + min_gear
         
-        queue = [(heuristic(initial_state), initial_state)]
+        queue: list[tuple[int, statetype]] = [(heuristic(initial_state), initial_state)]
         
         while queue:
             _, state = heappop(queue)

@@ -4,11 +4,15 @@
 # `·.*·• `.·   *·.  ·   ` •.  ·   ·` *  · .·*   `· .+· .   · *`·.   ·   +* `· .·
 
 
-from typing import TypeAlias
+from typing import TypeAlias, TypeGuard
 
 import numpy as np
 
 shapetype: TypeAlias = tuple[int, int, int, int, int]
+
+
+def _is_shape(obj) -> TypeGuard[shapetype]:
+    return isinstance(obj, tuple) and all(isinstance(elem, int) for elem in obj)
 
 
 def parse(s: str) -> tuple[list[shapetype], list[shapetype]]:
@@ -23,6 +27,7 @@ def parse(s: str) -> tuple[list[shapetype], list[shapetype]]:
         
         # The 'shape' of the key/lock is then the number of "#" in each column
         shape = tuple(sum(char == "#" for char in col) for col in pin_area.T)
+        assert _is_shape(shape)
         list_ = locks if is_lock else keys
         list_.append(shape)
     

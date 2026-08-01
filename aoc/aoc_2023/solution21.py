@@ -3,6 +3,8 @@
 # `· *.·    `.*   *·.  https://adventofcode.com/2023/day/21 ·`   .*· ·`  *· · .*
 # ·` . `*.·• ` *  `. · · +.·*   ·   .·• `  . ·   *+`   · .·•`· *.    *  ·`   .··
 
+from typing import Iterator
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -18,28 +20,33 @@ east = (0, 1)
 south = (1, 0)
 
 all_dirs = (north, west, south, east)
+type coordtype = tuple[int, int]
 
 
-def get_neighbors(M, coords):
+def get_neighbors(M: NDArray[np.str_], coords: list[coordtype]) -> Iterator[coordtype]:
     """Takes an array and an iterable of coordinates with format (i, j).
     Generates all neighboring coordinates that don't fall off the array. Might yield duplicates."""
     for crd in coords:
         for dir_ in all_dirs:
             neighbor_crd = tuple(x+delta for x, delta in zip(crd, dir_))
             if all(0 <= x < lim for x, lim in zip(neighbor_crd, M.shape)) and M[neighbor_crd] != "#":
-                yield neighbor_crd
+                i, j = neighbor_crd
+                yield i, j
             else:
                 pass
+            #
+        #
+    #
 
 
-def get_starting_coord(M):
+def get_starting_coord(M: NDArray[np.str_]) -> coordtype:
     """Determines the starting coordinate"""
     a, b = np.where(M == "S")
     assert all(len(crd) == 1 for crd in (a, b))
     return a[0], b[0]
 
 
-def get_positions_possible_after_steps(M, n_steps):
+def get_positions_possible_after_steps(M: NDArray[np.str_], n_steps: int) -> list[coordtype]:
     """Determines the locations (garden plots) the gardener can reach after exactly n steps."""
     M = M.copy()
     start = get_starting_coord(M)
@@ -52,28 +59,31 @@ def get_positions_possible_after_steps(M, n_steps):
     return coords
 
 
-def determine_parities(M):
+def determine_parities(M: NDArray[np.str_]) -> list[list[coordtype]]:
     """Detects a recurring pattern in the coordinates reachable on M after an equal/odd number of steps.
     Returns a tuple of the coordinates reachable after equal/odd steps after a cycle has begun."""
 
-    parities = [None, None]
+    par_inds = (0, 1)
+    parities: dict[int, list[coordtype]] = dict()
     start = get_starting_coord(M)
     coords = [start]
     seen = set([])
 
     n_steps = 0
-    while any(elem is None for elem in parities):
+    while any(i not in parities for i in par_inds):
         newcoords = set(get_neighbors(M, coords))
         coords = list(newcoords)
         n_steps += 1
         key = tuple(coords)
         if key in seen:
-            parind = n_steps % len(parities)
+            parind = n_steps % len(par_inds)
             parities[parind] = coords
         else:
             seen.add(key)
-
-    return parities
+        #
+    
+    res = [parities[i] for i in par_inds]
+    return res
 
 
 def get_n_positions_on_infitinite_grid(M, n_steps):

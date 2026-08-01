@@ -13,8 +13,6 @@ postype: t.TypeAlias = tuple[int, int]
 dirtype: t.TypeAlias = t.Literal["e", "w", "se", "ne", "sw", "nw"]
 valid_dirs = set(t.get_args(dirtype))
 
-dtype = np.int32  # numpy type for storing coordinates
-
 
 def isdir(s) -> t.TypeGuard[dirtype]:
     return s in valid_dirs
@@ -30,8 +28,8 @@ direction_tuples: tuple[tuple[dirtype, postype], ...] = (
     ('sw', (-1, -2))
 )
 
-dirs: dict[dirtype, NDArray[np.int_]] = {
-    dir_: np.array(vec, dtype=dtype) for dir_, vec in direction_tuples
+dirs: dict[dirtype, NDArray[np.int32]] = {
+    dir_: np.array(vec, dtype=np.int32) for dir_, vec in direction_tuples
 }
 
 
@@ -56,7 +54,7 @@ def parse(s: str) -> list[list[dirtype]]:
 
 def position_from_steps(steps: list[dirtype]) -> postype:
     """Compute the final position, given a list of steps, summing the direction vector of each"""
-    m = np.stack([dirs[step] for step in steps], dtype=dtype)
+    m = np.stack([dirs[step] for step in steps], dtype=np.int32)
     x, y = m.sum(axis=0)
     return x, y
 
@@ -90,11 +88,11 @@ def flip_simulation(black_tiles: t.Sequence[postype], n_iterations: int=1) -> li
     n_iterations: The number of iterations to simulate"""
 
     black = set(black_tiles)
-    all_dirs = np.stack([dir_ for _, dir_ in sorted(dirs.items())], dtype=dtype)
+    all_dirs = np.stack([dir_ for _, dir_ in sorted(dirs.items())], dtype=np.int32)
 
     for _ in range(n_iterations):
         # Compute a large array with all >0 number of black tile neighbors
-        pos = np.stack([np.array(pos) for pos in sorted(black)], dtype=dtype)
+        pos = np.stack([np.array(pos) for pos in sorted(black)], dtype=np.int32)
         neighbors = (pos[:, None, :] + all_dirs[None, :, :]).reshape(-1, pos.shape[1])
         
         # Count the number of each coordinate

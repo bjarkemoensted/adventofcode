@@ -64,6 +64,7 @@ def trace_path(map_):
             newpos, dir_ = candidates[0]
         else:
             # Just step forward
+            assert pos is not None
             newpos = tuple(x + delta for x, delta in zip(pos, dir_))
 
         prev = pos

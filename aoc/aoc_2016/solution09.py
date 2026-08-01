@@ -58,6 +58,7 @@ def compute_recursively_decompressed_string_length(s, running=0):
         remainder = s[1:]
     elif char == "(":
         m = re.match(r"\((\d+)x(\d+)\)", s)
+        assert m is not None
         marker_length = len(m.group(0))
         n_chars_repeat = int(m.group(1))
         n_times_repeat = int(m.group(2))

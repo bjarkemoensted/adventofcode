@@ -72,7 +72,7 @@ def totals(programs: dict):
     return determine_total_weight
 
 
-def find_corrected_weight(programs):
+def find_corrected_weight(programs) -> int:
     bottom = find_bottom(programs)
     tw = totals(programs)
 
@@ -99,7 +99,7 @@ def find_corrected_weight(programs):
             corrected_weight = oldweight + diff
             return corrected_weight
         #
-    #
+    raise RuntimeError("No solution found")
 
 
 def solve(data: str) -> tuple[int|str, int|str]:

@@ -162,6 +162,7 @@ def determine_compatible_ops(samples: list[tuple]) -> list[tuple[int, set[str]]]
         # Extract register pre/post values and instruction from each sample
         before, instruction, after = sample
         compatible = set()
+        opcode = None
         for opname in emulator.opnames:
             # Run each operation on the pre-registry (use a copy, as ops manipulate in-place)
             reg = [val for val in before]
@@ -171,7 +172,9 @@ def determine_compatible_ops(samples: list[tuple]) -> list[tuple[int, set[str]]]
             # If the computed value matches the post-op register values from the sample, it's a match
             if reg == after:
                 compatible.add(opname)
-        
+
+        if opcode is None:
+            raise RuntimeError
         res.append((opcode, compatible))
     
     return res

@@ -176,9 +176,11 @@ class Battle:
         # Store copy of the groups so we can re-initialize at any time
         self._raw = deepcopy(groups)
         
-        _parties = sorted({g.army for g in groups})
+        _parties: list[_army_type] = sorted({g.army for g in groups})
         assert len(_parties) == 2
-        self._enemy = {p1: _parties[(i+1) % len(_parties)] for i, p1 in enumerate(_parties)}
+        self._enemy: dict[_army_type, _army_type] = {
+            p1: _parties[(i+1) % len(_parties)] for i, p1 in enumerate(_parties)
+        }
         self.reset(boost=boost)
     
     def reset(self, boost: int=0):
@@ -321,8 +323,9 @@ class Battle:
             if not groups:
                 continue
             
-            # If the army still has enemies, the battle didn't eend
-            still_has_enemies = self.parties[self._enemy[army]]
+            # If the army still has enemies, the battle didn't end
+            key_ = self._enemy[army]
+            still_has_enemies = self.parties[key_]
             if still_has_enemies:
                 return None
             

@@ -26,7 +26,7 @@ def fill_buffer(steps: int, n_elems=2017):
 
 
 @numba.njit
-def value_at_pos(steps: int, n_elems: int, ind: int):
+def value_at_pos(steps: int, n_elems: int, ind: int) -> int:
     res = None
     len_ = 1
     pos = 0
@@ -38,6 +38,8 @@ def value_at_pos(steps: int, n_elems: int, ind: int):
             res = n
         #
 
+    if res is None:
+        raise RuntimeError
     return res
 
 

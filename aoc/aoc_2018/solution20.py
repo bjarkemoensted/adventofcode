@@ -71,6 +71,7 @@ def parse(regex: str, head = (0, 0)) -> set[edgetype]:
                 # Find the matching closing parenthesis and recurse on the enclosed substring
                 a = i+1
                 b = find_next(s=regex, char=")", startat=a)
+                assert b is not None
                 edges |= parse(regex[a:b], head=current)
                 i = b
             case "|" | "$":
@@ -78,7 +79,7 @@ def parse(regex: str, head = (0, 0)) -> set[edgetype]:
                 current = head
             case _:
                 raise RuntimeError(f"Invalid char: {char}")
-        
+            #
         i += 1
     
     return edges

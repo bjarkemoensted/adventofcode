@@ -113,15 +113,15 @@ def ts_solve(G: nx.Graph, startat=0, return_to_starting_point=False, maxiter=Non
         maxiter = float("inf")
 
     all_nodes = set(G.nodes())
-    d_lower = _lower_bounds_from_n_remaining(G=G)
+    d_lower: dict[int, int] = _lower_bounds_from_n_remaining(G=G)
 
     # Make a cache and register the initial path, consisting only of the starting node
     cache = PathCache()
-    initial_path = (startat,)
+    initial_path: tuple[int, ...] = (startat,)
     cache.new_shortest(path=initial_path, dist=0)
 
     # Queue paths prioritized by their heuristic (lower bound on final path length)
-    queue = [(d_lower[len(all_nodes)], initial_path)]
+    queue: list[tuple[int, tuple[int, ...]]] = [(d_lower[len(all_nodes)], initial_path)]
     heapq.heapify(queue)
 
     n_its = 0
@@ -138,7 +138,7 @@ def ts_solve(G: nx.Graph, startat=0, return_to_starting_point=False, maxiter=Non
             # Grow path with each neighbor in the graph
             d_uv = G[head][v]["weight"]
             dist = cache[path] + d_uv
-            new_path = path + (v,)
+            new_path: tuple[int, ...] = path + (v,)
             if cache.new_shortest(path=new_path, dist=dist):
                 # If the new path is a new best way to reach its state, add back to queue
                 n_remaining = len(all_nodes - set(new_path))

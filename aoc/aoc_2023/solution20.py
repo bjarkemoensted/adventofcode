@@ -195,13 +195,13 @@ def compute_button_presses_until_low_pulse(G):
     hubs = list(G.predecessors(secondlast))
 
     # Start by identifying cycle lengths
-    cycles = [None for _ in hubs]
+    cycles = [-1 for _ in hubs]
     n = 0
-    while any(elem is None for elem in cycles):
+    while any(elem == -1 for elem in cycles):
         pulses = push_button(G, n_times=1)
         n += 1
         for i, cycle in enumerate(cycles):
-            if cycle is not None:
+            if cycle != -1:
                 continue
             hub = hubs[i]
             if any(dest == hub and val == 0 for _, dest, val in pulses):

@@ -22,19 +22,19 @@ def parse(s: str) -> list[tuple[str|int, ...]]:
     return res
 
 
-class Register(dict):
+class Register[K, V](dict[K, V]):
     """Helper class for registry data, so attempting to look up an int will just return the int"""
     def __missing__(self, key):
         return key
 
 
-def _initialize_register(instructions: list, value: int = 0) -> Register:
+def _initialize_register(instructions: list, value: int = 0) -> Register[str, int]:
     """Creates a register, using instructions to determine the appropriate registers and keys."""
 
     # Assume we just need a register for each string argument in the instructions
     keys = sorted(set([elem for elem in sum([list(tup[1:]) for tup in instructions], []) if isinstance(elem, str)]))
 
-    reg = Register()
+    reg: Register[str, int] = Register()
     for k in keys:
         reg[k] = value
 
@@ -46,6 +46,7 @@ def _update_reg(reg: Register, instruction: tuple) -> int:
 
     # Parse args
     op, *args = instruction
+    x, y = None, None
     if len(args) == 1:
         x = args[0]
     elif len(args) == 2:
@@ -72,7 +73,7 @@ def _update_reg(reg: Register, instruction: tuple) -> int:
     return inc
 
 
-def run_instructions(instructions: list):
+def run_instructions(instructions: list) -> int:
     """Runs the instructions"""
     reg = _initialize_register(instructions)
 
@@ -88,13 +89,14 @@ def run_instructions(instructions: list):
         elif op == "rcv":
             # If register x has non-zero value, return the last sound played
             if reg[x] != 0:
+                assert last_played is not None
                 return last_played
             #
         else:
             inc = _update_reg(reg, instructions[ind])
 
         ind += inc
-
+    raise RuntimeError
 
 def run_threads(instructions: list):
     """Threaded execution of the instructions, where snd and rcv sends and receives data to the other process."""

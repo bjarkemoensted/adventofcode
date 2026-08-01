@@ -68,6 +68,22 @@ def add_coords(a: coordtype, b: coordtype) -> coordtype:
     return res
 
 
+def _compute_heat_loss_bound(G: nx.Graph, source: coordtype, weight="weight") -> dict[coordtype, int]:
+    """Compute a bound on the heat loss from each node"""
+    res: dict[coordtype, int] = dict()
+    d = nx.single_source_dijkstra_path_length(
+        G=G,
+        source=source,
+        weight=weight
+    )
+    for (i, j), dist in d.items():
+        if not isinstance(dist, int):
+            raise TypeError
+        res[(i, j)] = dist
+
+    return res
+
+
 class Grid:
     """Represents the grid where the elves are moving around the lava crucibles.
     This is to collect helper methods for determining heuristics, neighbors, etc in a separate
@@ -88,11 +104,8 @@ class Grid:
         
         # Determine the heat loss without any of the imposed constraints. All real heat losses will be >= this value
         G_rev = self.G.reverse(copy=True)
-        self._heat_loss_lower_bound = nx.single_source_dijkstra_path_length(
-            G=G_rev,
-            source=self.target,
-            weight="weight"
-        )
+        self._heat_loss_lower_bound = _compute_heat_loss_bound(G=G_rev, source=self.target)
+        print("!!!!!", list(self._heat_loss_lower_bound.items())[0])
     
     def heuristic(self, pos: coordtype) -> int:
         """A lower bound on the heat loss when moving a crucible from the input position to the target"""

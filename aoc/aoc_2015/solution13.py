@@ -42,6 +42,9 @@ def determine_optimum_arrangement(names, preferences):
         happiness = compute_happiness(arrangement, preferences)
         res = max(res, happiness)
 
+    if not isinstance(res, int):
+        raise RuntimeError("No solution found")
+    
     return res
 
 

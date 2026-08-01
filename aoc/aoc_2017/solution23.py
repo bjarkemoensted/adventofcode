@@ -52,6 +52,7 @@ def _update_reg(reg: Register, instruction: tuple) -> int:
     """Runs an instruction which modifies the registry."""
 
     # Parse args
+    x, y = None, None
     op, *args = instruction
     if len(args) == 1:
         x = args[0]
@@ -162,7 +163,7 @@ sum_nonprimes_pattern = [
 ]
 
 
-def match(instructions, ind=0, seq=None, mapping=None):
+def match(instructions, ind=0, seq=None, mapping=None) -> dict[str, str|int]|None:
     """The instructions count the number of non-primes bewteen 2 numbers (but do so very slowly).
     This method attempts to recognize a generalization of the instructions from my input.
     This works by comparing the pattern to the input instructions and noting whether the pattern
@@ -214,15 +215,24 @@ def match(instructions, ind=0, seq=None, mapping=None):
     return match(instructions, ind+1, seq[1:], mapping)
 
 
+def _ensure_int(obj: object) -> int:
+    if isinstance(obj, int):
+        return obj
+    else:
+        raise TypeError
+
+
 def match_template_and_run(instructions: list) -> int:
     """Matches the pattern instructions, and performs the equivalent computation by summing the number of non-primes
     bewtween the values set at the beginning of the instructions."""
 
     pars = match(instructions)
+    if pars is None:
+        raise RuntimeError
 
-    b = pars["val_b0"]*pars["val_b_factor"] - pars["val_b_offset"]
-    c = b - pars["val_c_offset"]
-    b_inc = -pars["val_b_inc"]
+    b = _ensure_int(pars["val_b0"])*_ensure_int(pars["val_b_factor"]) - _ensure_int(pars["val_b_offset"])
+    c = b - _ensure_int(pars["val_c_offset"])
+    b_inc = -_ensure_int(pars["val_b_inc"])
 
     def is_prime(n):
         return n > 1 and all(n % div != 0 for div in range(2, round(n ** 0.5) + 1))

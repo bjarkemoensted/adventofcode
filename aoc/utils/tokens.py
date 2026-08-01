@@ -133,7 +133,7 @@ def fix_tokens():
             user2token[user] = None
         #
     
-    users = sorted(user2token.keys(), key=lambda t: (int(user2token[user] is None), user))
+    users = sorted(user2token.keys(), key=lambda user_: (int(user2token[user_] is None), user_))
     user2oneind = {user: i+1 for i, user in enumerate(users)}
     oneind2user = {i: u for u, i in user2oneind.items()}
 

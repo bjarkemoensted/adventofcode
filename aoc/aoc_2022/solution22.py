@@ -182,12 +182,14 @@ class Map:
         if bad_chars:
             raise ValueError(f"Could'nt recognize all characters in layout: {', '.join(sorted(bad_chars))}")
 
-    def get_initial_state(self, facing=(0, 1)):
+    def get_initial_state(self, facing=(0, 1)) -> State:
         """Builds the initial state: position at leftmost free til on the top row. Facing east by default."""
         for coord, char in np.ndenumerate(self.layout):
             if char == ".":
                 res = State(pos=coord, dir_=facing)
                 return res
+            #
+        raise RuntimeError
 
     def position_is_off_map(self, pos: tuple) -> bool:
         """Takes a state and returns a bool indicating if the state represents a site not on the map."""

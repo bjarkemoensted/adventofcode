@@ -9,8 +9,8 @@ from itertools import combinations
 import networkx as nx
 
 
-def parse(s: str):
-    res = [line.split("-") for line in s.splitlines()]
+def parse(s: str) -> list[tuple[str, str]]:
+    res = [(u, v) for u, v in (line.split("-") for line in s.splitlines())]
     return res
 
 

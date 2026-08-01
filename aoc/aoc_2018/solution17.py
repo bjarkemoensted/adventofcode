@@ -117,7 +117,7 @@ class Reservoir:
                 y_max = stream.get_deepest_y()
                 window_size_chars = 120
                 eps = 5
-                lower = max(0, y_max+eps-window_size_chars)
+                lower = max(0, y_max + eps - window_size_chars)
                 _, y_bound = self.y_bounds
                 y_range = range(lower, min(y_bound, lower+window_size_chars))
                 print(self.as_string(y_range=y_range))
@@ -148,7 +148,7 @@ class Stream:
         self._y_display_highest_returned = float("-inf")
 
     @property
-    def pos(self):
+    def pos(self) -> coord:
         """The current position"""
         return self._positions[-1]
 
@@ -210,7 +210,7 @@ class Stream:
         # If there's no water rising, and no new child streams, this stream is done
         return bool(confined or new_fall_coords)
 
-    def get_deepest_y(self):
+    def get_deepest_y(self) -> int:
         """Gets the largest y value of any child stream.
         This is to help displaying the stream which is active at the greatest depth."""
 
@@ -224,7 +224,9 @@ class Stream:
         if res > self._y_display_highest_returned:
             self._y_display_highest_returned = res
         else:
+            assert isinstance(self._y_display_highest_returned, int)
             res = self._y_display_highest_returned
+        
         return res
     
     def _tick_children(self) -> bool:

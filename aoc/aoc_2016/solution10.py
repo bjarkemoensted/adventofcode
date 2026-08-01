@@ -40,8 +40,8 @@ def parse(s: str) -> tuple[list[assigntype], list[swaptype]]:
     return assign, swap
 
 
-def _make_initial_state(assign):
-    state = {}
+def _make_initial_state(assign) -> dict[str, dict]:
+    state: dict[str, dict] = {}
     for key in ("bot", "output"):
         state[key] = defaultdict(lambda: [])
 
@@ -51,7 +51,7 @@ def _make_initial_state(assign):
     return state
 
 
-def run_instructions(assign, swap, target_comparison):
+def run_instructions(assign, swap, target_comparison) -> tuple[dict[str, dict], int]:
     """Repeatedly has bots holding 2 microchips pass them along according to the input rules.
     target_comparison denotes which comparison of chips we're after, so if target_comparison=[42, 60],
     the method will return the number of the robot which compares chips 42 and 60, along with the final state
@@ -80,6 +80,8 @@ def run_instructions(assign, swap, target_comparison):
         state = new_state
         loaded = [bot for bot in state["bot"].keys() if len(state["bot"][bot]) == 2]
 
+    if bot_making_target_comparison is None:
+        raise RuntimeError
     return state, bot_making_target_comparison
 
 

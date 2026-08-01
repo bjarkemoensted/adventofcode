@@ -37,7 +37,8 @@ def match_digit_or_word(s, reverse=False):
 def get_first_and_last_numbers(s):
     first = match_digit_or_word(s)
     last = match_digit_or_word(s, reverse=True)
-    res = int(first+last)
+    assert isinstance(first, str) and isinstance(last, str)
+    res = int(first + last)
     return res
 
 

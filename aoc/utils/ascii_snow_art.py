@@ -86,6 +86,7 @@ class Tension:
                     break
 
                 # Add any tension with the site reached
+                assert isinstance(otherchar, str)
                 mu = self._tension(char, otherchar)
                 e += mu*weight_running
                 weight_running *= decay

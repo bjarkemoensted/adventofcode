@@ -88,7 +88,7 @@ class ReaderThingy:
     #
 
 
-def unpack_floating(ba: list[int|str], x="X") -> list[list[int]]:
+def unpack_floating(ba: list[int], x="X") -> list[list[int]]:
     """Computes all possible binary representations that may occur from substitutin
     combinations of 0 and 1 in place of 'X' in the input."""
     inds = [i for i, char in enumerate(ba) if char == x]
@@ -117,7 +117,7 @@ class ReaderThingyV2(ReaderThingy):
 
         return res
 
-    def mask_number(self, val):
+    def mask_numbers(self, val: int) -> list[int]:
         binarray = binarray_from_number(val)
         d = self.maskdict_from_string(self.mask)
         for i, newbit in d.items():
@@ -129,7 +129,7 @@ class ReaderThingyV2(ReaderThingy):
         return res
 
     def store_number(self, ind, val):
-        masked = self.mask_number(ind)
+        masked = self.mask_numbers(ind)
         for address in masked:
             self.mem[address] = val
         #

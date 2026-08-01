@@ -90,13 +90,11 @@ def find_quickest_growth(start, replacements, target, maxiter=None):
             break
 
     print()
-
-    try:
-        res = string2shortest[start]
-    except KeyError:
-        res = None
-
-    return res
+    if start in string2shortest:
+        return string2shortest[start]
+    else:
+        raise RuntimeError("No solution found")
+    #
 
 
 def solve(data: str) -> tuple[int|str, int|str]:

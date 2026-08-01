@@ -9,7 +9,7 @@ ind2letter = {i: letter for i, letter in enumerate(alph)}
 letter2ind = {letter: i for i, letter in ind2letter.items()}
 
 
-def increment(s):
+def increment(s: str) -> str:
     res = list(s)
     for i in range(len(s)-1, -1, -1):
         char = s[i]
@@ -19,6 +19,8 @@ def increment(s):
         res[i] = newchar
         if newind != 0:
             return "".join(res)
+        #
+    raise RuntimeError("No solution found")
 
 
 def password_is_valid(s):

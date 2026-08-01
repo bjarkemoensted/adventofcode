@@ -263,7 +263,7 @@ class Queue:
 
 
 
-def a_star(initial_state: State):
+def a_star(initial_state: State) -> list[State]:
     openset = Queue()
 
     camefrom: dict[State, State] = dict()
@@ -307,7 +307,7 @@ def a_star(initial_state: State):
                 record = min(record, h)
             #
         #
-    #
+    raise RuntimeError("No solution found")
 
 
 def solve(data: str) -> tuple[int|str, int|str]:

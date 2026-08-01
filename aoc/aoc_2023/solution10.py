@@ -131,7 +131,7 @@ def build_graph_from_sketch(M: NDArray[np.str_]):
         # Check length of the cycle containing S. Keep graph if it beats the record so far
         try:
             cycle_len = len(nx.find_cycle(G, source=S_coords))
-        except nx.exception.NetworkXNoCycle:
+        except nx.NetworkXNoCycle:
             continue
         if cycle_len > longest_loop:
             G_best = G
