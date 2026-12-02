@@ -171,8 +171,8 @@ class Annealer:
                 c1, c2 = m[*x1], m[*x2]
 
                 # Determine the decrease in energy by swapping the symbols
-                e_current = energy(c1, *x1) + energy(c2, *x2)
-                e_perm = energy(c1, *x2) + energy(c2, *x1)
+                e_current = energy(c1.item(), *x1) + energy(c2.item(), *x2)
+                e_perm = energy(c1.item(), *x2) + energy(c2.item(), *x1)
 
                 # Keep new if doing so decreases energy
                 energy_reduction = e_current - e_perm
